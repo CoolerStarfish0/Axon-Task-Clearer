@@ -7,17 +7,44 @@ type ChatMessage = { role: "user" | "assistant"; content: string };
 type TaskContext = { title: string; subject: string; due: string; priority: string; done: boolean };
 
 export async function GET() {
-  const configured = Boolean(
-    process.env.LOCAL_AI_BASE_URL &&
-    process.env.LOCAL_AI_TOKEN &&
-    process.env.LOCAL_AI_MODEL
-  );
+  const baseUrl = process.env.LOCAL_AI_BASE_URL?.replace(/\/+$/, "");
+  const token = process.env.LOCAL_AI_TOKEN;
+  const model = process.env.LOCAL_AI_MODEL || "qwen3:8b";
 
-  return NextResponse.json({
-    provider: "local-ollama",
-    configured,
-    model: process.env.LOCAL_AI_MODEL || null
-  }, { status: configured ? 200 : 503 });
+  if (!baseUrl || !token) {
+    return NextResponse.json({ provider: "local-ollama", configured: false }, { status: 503 });
+  }
+
+  try {
+    const upstream = await fetch(`${baseUrl}/api/tags`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10000),
+      cache: "no-store"
+    });
+    if (!upstream.ok) {
+      return NextResponse.json({
+        provider: "local-ollama",
+        configured: true,
+        connected: false,
+        status: upstream.status
+      }, { status: 502 });
+    }
+    const data = await upstream.json();
+    return NextResponse.json({
+      provider: "local-ollama",
+      configured: true,
+      connected: true,
+      model,
+      installedModels: Array.isArray(data.models) ? data.models.length : 0
+    });
+  } catch {
+    return NextResponse.json({
+      provider: "local-ollama",
+      configured: true,
+      connected: false,
+      error: "The PC or Cloudflare Quick Tunnel is offline."
+    }, { status: 502 });
+  }
 }
 
 export async function POST(request: Request) {
