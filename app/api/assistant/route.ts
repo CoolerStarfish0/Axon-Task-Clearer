@@ -1,16 +1,33 @@
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type TaskContext = { title: string; subject: string; due: string; priority: string; done: boolean };
 
+export async function GET() {
+  const configured = Boolean(
+    process.env.LOCAL_AI_BASE_URL &&
+    process.env.LOCAL_AI_TOKEN &&
+    process.env.LOCAL_AI_MODEL
+  );
+
+  return NextResponse.json({
+    provider: "local-ollama",
+    configured,
+    model: process.env.LOCAL_AI_MODEL || null
+  }, { status: configured ? 200 : 503 });
+}
+
 export async function POST(request: Request) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const baseUrl = process.env.LOCAL_AI_BASE_URL?.replace(/\/+$/, "");
+  const token = process.env.LOCAL_AI_TOKEN;
+  const model = process.env.LOCAL_AI_MODEL || "qwen3:8b";
+
+  if (!baseUrl || !token) {
     return NextResponse.json(
-      { error: "The AI service is not configured yet. Add GEMINI_API_KEY to the Vercel project environment variables, then redeploy." },
+      { error: "Local AI is not configured on the server. Check LOCAL_AI_BASE_URL and LOCAL_AI_TOKEN in Vercel, then redeploy." },
       { status: 503 }
     );
   }
@@ -28,11 +45,16 @@ export async function POST(request: Request) {
 
   const messages = body.messages
     .filter((item): item is ChatMessage =>
-      !!item && (item.role === "user" || item.role === "assistant") &&
-      typeof item.content === "string" && item.content.trim().length > 0
+      !!item &&
+      (item.role === "user" || item.role === "assistant") &&
+      typeof item.content === "string" &&
+      item.content.trim().length > 0
     )
     .slice(-12)
-    .map((item) => ({ role: item.role === "assistant" ? "model" : "user", parts: [{ text: item.content.trim().slice(0, 6000) }] }));
+    .map((item) => ({
+      role: item.role,
+      content: item.content.trim().slice(0, 6000)
+    }));
 
   if (!messages.length || messages[messages.length - 1].role !== "user") {
     return NextResponse.json({ error: "Send a new message before requesting a reply." }, { status: 400 });
@@ -55,49 +77,46 @@ export async function POST(request: Request) {
     "Current workspace tasks (JSON): " + JSON.stringify(tasks)
   ].join("\n\n");
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   try {
-    const upstream = await fetch(url, {
+    const upstream = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
+        "Authorization": `Bearer ${token}`
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents: messages,
-        generationConfig: { temperature: 0.5, maxOutputTokens: 1400 }
+        model,
+        messages: [
+          { role: "system", content: systemInstruction },
+          ...messages
+        ],
+        stream: false,
+        options: { temperature: 0.5, num_predict: 1400 }
       }),
-      signal: AbortSignal.timeout(25000)
+      signal: AbortSignal.timeout(55000),
+      cache: "no-store"
     });
 
     const result = await upstream.json().catch(() => ({}));
+
     if (!upstream.ok) {
-      const providerMessage = result?.error?.message;
-      console.error("Gemini assistant request failed:", upstream.status, providerMessage || "No provider message");
-      if (upstream.status === 400 || upstream.status === 403) {
-        return NextResponse.json({ error: "The AI provider rejected the request or API key. Check the Gemini API key and API access in Google AI Studio." }, { status: 502 });
+      console.error("Local Ollama request failed:", upstream.status, result?.error || "No provider message");
+      if (upstream.status === 401) {
+        return NextResponse.json({ error: "The local AI connection was rejected. Refresh the local bridge credentials and Vercel LOCAL_AI_TOKEN." }, { status: 502 });
       }
-      if (upstream.status === 429) {
-        return NextResponse.json({ error: "The AI service is busy or its usage limit was reached. Please wait a moment and try again." }, { status: 429 });
-      }
-      return NextResponse.json({ error: "The AI service is temporarily unavailable. Please try again shortly." }, { status: 502 });
+      return NextResponse.json({ error: "Your PC's local AI service returned an error. Check that Ollama is running and the selected model is installed." }, { status: 502 });
     }
 
-    const reply = result?.candidates?.[0]?.content?.parts
-      ?.map((part: { text?: string }) => part.text || "")
-      .join("\n")
-      .trim();
-
+    const reply = result?.message?.content?.trim();
     if (!reply) {
-      return NextResponse.json({ error: "The AI service returned no text. Please try rephrasing your question." }, { status: 502 });
+      return NextResponse.json({ error: "The local AI returned an empty response. Please try again." }, { status: 502 });
     }
-    return NextResponse.json({ reply });
+
+    return NextResponse.json({ reply, model, provider: "local-ollama" });
   } catch (error) {
-    console.error("Gemini assistant request error:", error);
+    console.error("Local Ollama connection error:", error);
     return NextResponse.json(
-      { error: "Could not reach the AI service. Check the connection and try again." },
+      { error: "Could not reach your PC's local AI. Make sure the PC and Cloudflare Quick Tunnel are online." },
       { status: 502 }
     );
   }
