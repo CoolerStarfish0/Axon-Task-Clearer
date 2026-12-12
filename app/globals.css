@@ -193,3 +193,19 @@ h1{font-family:Manrope,sans-serif;font-size:27px;letter-spacing:-1.1px;margin-bo
 .settings-danger:hover{background:#ffe8e6}
 .settings-footnote{font-size:10px;line-height:1.6;color:#9aa5b5;margin-top:auto;padding-top:22px}
 @media(max-width:640px){.settings-drawer{width:100%;padding:20px}.settings-row{gap:8px}.settings-row strong{font-size:10px}.settings-row span{font-size:9px}}
+
+
+/* AI assistant conversation */
+.assistant-drawer{min-height:0;overflow:hidden}
+.assistant-chat{flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:11px;padding:16px 2px}
+.assistant-empty{font-size:11px;line-height:1.6;color:#8995a7;background:#f7f9fc;border-radius:9px;padding:12px}
+.assistant-message{max-width:94%;border-radius:10px;padding:10px 12px;font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.assistant-message strong{display:block;font-size:9px;letter-spacing:.3px;margin-bottom:4px}
+.assistant-message p{margin:0}
+.assistant-message-user{align-self:flex-end;background:#edf4ff;color:#345b9b}
+.assistant-message-assistant{align-self:flex-start;background:#f4f6f9;color:#46546a}
+.assistant-typing{color:#8995a7}
+.assistant-composer{border-top:1px solid var(--line);padding-top:13px;flex:none}
+.assistant-composer textarea{width:100%;resize:vertical;min-height:72px;max-height:150px}
+.assistant-error{font-size:10px;line-height:1.5;color:#b74740;background:#fff1f0;border:1px solid #f5d8d5;border-radius:8px;padding:9px;margin-bottom:8px}
+.assistant-note{flex:none}
