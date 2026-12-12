@@ -60,10 +60,23 @@ export default function Home() {
   async function handleGoogleSignIn() {
     if (!auth || !googleProvider) { setAuthError("Firebase is not configured yet. Add the NEXT_PUBLIC_FIREBASE settings to Vercel."); return; }
     setAuthError("");
-    try { await signInWithPopup(auth, googleProvider); }
-    catch (error) {
-      const code = (error as { code?: string }).code;
-      setAuthError(code === "auth/popup-closed-by-user" ? "Sign-in was cancelled." : code === "auth/unauthorized-domain" ? "This website domain is not authorized in Firebase yet." : "Google sign-in failed. Please try again.");
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      const authError = error as { code?: string; message?: string };
+      const code = authError.code || "auth/unknown";
+      const messages: Record<string, string> = {
+        "auth/popup-closed-by-user": "The Google sign-in window was closed before sign-in finished.",
+        "auth/popup-blocked": "Your browser blocked the Google sign-in popup. Allow popups for this website and try again.",
+        "auth/unauthorized-domain": "This website domain is not authorized. Add axon-task-clearer.vercel.app in Firebase Authentication → Settings → Authorized domains.",
+        "auth/operation-not-allowed": "Google sign-in is disabled. Enable the Google provider in Firebase Authentication → Sign-in method.",
+        "auth/invalid-api-key": "Firebase rejected the API key. Check the NEXT_PUBLIC_FIREBASE_API_KEY value in Vercel.",
+        "auth/network-request-failed": "A network request failed. Check your internet connection or any network filtering, then retry.",
+        "auth/cancelled-popup-request": "Another sign-in popup is already open. Close it and try again.",
+        "auth/invalid-oauth-client-id": "Firebase rejected the Google OAuth client ID. Check the Google provider settings in Firebase Authentication."
+      };
+      const explanation = messages[code] || authError.message || "An unexpected Firebase Authentication error occurred.";
+      setAuthError(`${explanation} ( ${code} )`);
     }
   }
 
