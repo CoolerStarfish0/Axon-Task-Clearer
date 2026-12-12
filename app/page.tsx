@@ -120,9 +120,27 @@ export default function Home() {
     setTasks((current) => current.map((task) => task.id === id ? { ...task, done: !task.done } : task));
   }
 
+  function dismissSurvey() {
+    // Closing or skipping onboarding should count as completing the first-run prompt.
+    // Users can still reopen it later from the Preferences button.
+    try {
+      window.localStorage.setItem("ah-onboarding-complete", "true");
+    } catch {
+      // The survey can still be dismissed for this visit if browser storage is unavailable.
+    }
+    setSurveyOpen(false);
+  }
+
   function finishSurvey() {
-    window.localStorage.setItem("ah-preferences", JSON.stringify({ reminder, workStyle, notificationLevel, availableTime, priorities }));
-    window.localStorage.setItem("ah-onboarding-complete", "true");
+    try {
+      window.localStorage.setItem("ah-preferences", JSON.stringify({ reminder, workStyle, notificationLevel, availableTime, priorities }));
+      window.localStorage.setItem("ah-onboarding-complete", "true");
+    } catch {
+      setToast("Preferences could not be saved by this browser.");
+      window.setTimeout(() => setToast(""), 2800);
+      setSurveyOpen(false);
+      return;
+    }
     setSurveyOpen(false);
     setToast("Your preferences have been saved.");
     window.setTimeout(() => setToast(""), 2800);
@@ -260,7 +278,7 @@ export default function Home() {
       </section></div>}
 
       {surveyOpen && <div className="modal-backdrop"><section className="survey-modal" role="dialog" aria-modal="true" aria-labelledby="survey-title">
-        <div className="survey-header"><div className="brand-mark"><ClipboardCheck size={20} /></div><button className="icon-button" aria-label="Close survey" onClick={() => setSurveyOpen(false)}><X size={19} /></button></div>
+        <div className="survey-header"><div className="brand-mark"><ClipboardCheck size={20} /></div><button className="icon-button" aria-label="Close survey" onClick={dismissSurvey}><X size={19} /></button></div>
         <div className="survey-progress"><span /></div>
         <div className="eyebrow">A QUICK PERSONAL SETUP</div><h2 id="survey-title">Let&apos;s make this work for you.</h2><p className="survey-intro">A few preferences help Assignment Helper plan reminders around your routine. You can change these any time.</p>
         <div className="survey-field"><label>When would you like to be reminded about tasks?</label><div className="choice-grid">{["3 days before due date", "Week before due date", "Depends on work load"].map((option) => <button key={option} className={`choice ${reminder === option ? "choice-selected" : ""}`} onClick={() => setReminder(option)}><span className="choice-radio">{reminder === option && <i />}</span>{option}</button>)}</div></div>
@@ -268,7 +286,7 @@ export default function Home() {
         <div className="survey-field"><label>How many notifications would you like?</label><div className="choice-grid">{["Only important updates", "Normal reminders", "Frequent reminders"].map((option) => <button key={option} type="button" className={`choice ${notificationLevel === option ? "choice-selected" : ""}`} onClick={() => setNotificationLevel(option)}><span className="choice-radio">{notificationLevel === option && <i />}</span>{option}</button>)}</div></div>
         <div className="survey-field"><label>When are you usually available?</label><div className="choice-grid">{["Morning", "Afternoon", "Evening", "Varies"].map((option) => <button key={option} type="button" className={`choice ${availableTime === option ? "choice-selected" : ""}`} onClick={() => setAvailableTime(option)}><span className="choice-radio">{availableTime === option && <i />}</span>{option}</button>)}</div></div>
         <div className="survey-field"><label>What should Assignment Helper prioritize?</label><div className="choice-grid">{["School assignments", "Tests and exams", "Projects", "Everything equally"].map((item) => <button key={item} type="button" className={`choice ${priorities.includes(item) ? "choice-selected" : ""}`} onClick={() => setPriorities((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}><span className="choice-radio">{priorities.includes(item) && <i />}</span>{item}</button>)}</div></div>
-        <div className="survey-actions"><button className="button button-secondary" onClick={() => setSurveyOpen(false)}>Maybe later</button><button className="button button-primary" onClick={finishSurvey}>Save preferences <ArrowRight size={16} /></button></div>
+        <div className="survey-actions"><button className="button button-secondary" onClick={dismissSurvey}>Maybe later</button><button className="button button-primary" onClick={finishSurvey}>Save preferences <ArrowRight size={16} /></button></div>
       </section></div>}
 
       {notificationsOpen && <div className="drawer-backdrop" onClick={() => setNotificationsOpen(false)}><section className="notification-drawer" role="dialog" aria-modal="true" aria-label="Notifications" onClick={(event) => event.stopPropagation()}><div className="drawer-heading"><div><h2>Notifications</h2><p>You&apos;re all caught up.</p></div><button className="icon-button" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X size={19} /></button></div><div className="empty-notifications"><div><Bell size={23} /></div><strong>No new notifications</strong><span>When something important changes, you&apos;ll see it here.</span></div></section></div>}
