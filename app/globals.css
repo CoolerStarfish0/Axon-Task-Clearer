@@ -176,3 +176,20 @@ h1{font-family:Manrope,sans-serif;font-size:27px;letter-spacing:-1.1px;margin-bo
 .auth-error{background:#fff1f0;color:#b74740;border:1px solid #f5d8d5}
 .auth-error button{margin-left:auto;border:0;background:transparent;color:inherit;display:grid;place-items:center}
 .auth-config-notice{background:#f4f7fc;color:#718096;border:1px solid #e5ebf4}
+
+
+/* Functional settings drawer */
+.settings-drawer{width:min(100%,440px);background:#fff;padding:25px;box-shadow:-10px 0 40px #17243b20;display:flex;flex-direction:column;overflow-y:auto}
+.settings-drawer .drawer-heading h2 svg{color:#3978ed}
+.settings-section{padding:22px 0 4px;border-bottom:1px solid var(--line)}
+.settings-section-title{font-size:9px;font-weight:800;letter-spacing:1.1px;color:#9aa5b6;margin-bottom:9px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0}
+.settings-row>div{min-width:0;flex:1}
+.settings-row strong,.settings-row span{display:block}
+.settings-row strong{font-size:11px;color:#35435a}
+.settings-row span{font-size:10px;line-height:1.5;color:#929eaf;margin-top:4px;overflow-wrap:anywhere}
+.settings-row .button{height:33px;font-size:10px;flex:none}
+.settings-danger{background:#fff2f1;border:1px solid #f5d8d5;color:#c34e47;border-radius:8px;padding:0 13px}
+.settings-danger:hover{background:#ffe8e6}
+.settings-footnote{font-size:10px;line-height:1.6;color:#9aa5b5;margin-top:auto;padding-top:22px}
+@media(max-width:640px){.settings-drawer{width:100%;padding:20px}.settings-row{gap:8px}.settings-row strong{font-size:10px}.settings-row span{font-size:9px}}
