@@ -38,6 +38,8 @@ export default function Home() {
   const [priorities, setPriorities] = useState<string[]>(["School assignments", "Tests and exams", "Projects"]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState("default");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantText, setAssistantText] = useState("");
   const [toast, setToast] = useState("");
@@ -51,6 +53,10 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
+
+  useEffect(() => {
+    if ("Notification" in window) setNotificationPermission(Notification.permission);
+  }, []);
 
   useEffect(() => {
     if (!firebaseReady || !auth) { setAuthLoading(false); return; }
@@ -159,6 +165,37 @@ export default function Home() {
     window.setTimeout(() => setToast(""), 2800);
   }
 
+  async function enableNotifications() {
+    if (!("Notification" in window)) { setToast("This browser does not support notifications."); return; }
+    const permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+    setToast(permission === "granted" ? "Browser notifications enabled." : permission === "denied" ? "Notifications were blocked in browser settings." : "Notification permission was not granted.");
+    window.setTimeout(() => setToast(""), 3000);
+  }
+
+  function exportWorkspace() {
+    const payload = { exportedAt: new Date().toISOString(), tasks, preferences: { reminder, workStyle, notificationLevel, availableTime, priorities } };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "assignment-helper-workspace.json"; link.click();
+    URL.revokeObjectURL(url);
+    setToast("Workspace backup downloaded."); window.setTimeout(() => setToast(""), 2500);
+  }
+
+  function resetWorkspace() {
+    if (!window.confirm("Reset your tasks and preferences in this browser? This cannot be undone.")) return;
+    setTasks([]);
+    setReminder("Depends on work load"); setWorkStyle("A little every day");
+    setNotificationLevel("Normal reminders"); setAvailableTime("Varies");
+    setPriorities(["School assignments", "Tests and exams", "Projects"]);
+    window.localStorage.removeItem("ah-tasks");
+    window.localStorage.removeItem("ah-preferences");
+    window.localStorage.setItem("ah-onboarding-complete", "true");
+    setSettingsOpen(false);
+    setToast("Workspace data reset."); window.setTimeout(() => setToast(""), 2500);
+  }
+
   function addTask() {
     const title = newTaskTitle.trim();
     if (!title) return;
@@ -200,7 +237,7 @@ export default function Home() {
           <div className="workspace-label">YOUR SERVICES</div>
           <div className="service-mini"><span className="service-dot gmail-dot" />Gmail <span className="not-connected">Not connected</span></div>
           <div className="service-mini"><span className="service-dot calendar-dot" />Calendar <span className="not-connected">Not connected</span></div>
-          <button className="nav-item settings-link" onClick={() => setToast("Settings will be available in a future update.")}><Settings2 size={18} />Settings</button>
+          <button className="nav-item settings-link" onClick={() => { setSettingsOpen(true); setMenuOpen(false); }}><Settings2 size={18} />Settings</button>
           <div className="profile-card"><div className="avatar">{user?.photoURL ? <img src={user.photoURL} alt="" /> : (user?.displayName || "AH").slice(0,2).toUpperCase()}</div><div><strong>{user?.displayName || "Your workspace"}</strong><small>{user ? user.email : "Not signed in"}</small></div>{user ? <button className="profile-action" title="Sign out" aria-label="Sign out" onClick={handleSignOut}><LogOut size={16}/></button> : <button className="profile-action" title="Sign in with Google" aria-label="Sign in with Google" onClick={handleGoogleSignIn}><LogIn size={16}/></button>}</div>
         </div>
       </aside>
@@ -279,6 +316,13 @@ export default function Home() {
           <footer className="page-footer"><span>Assignment Helper</span><span>Made to make busy days feel simpler.</span><button onClick={() => setToast("Help centre coming soon.")}><CircleHelp size={14} /> Help</button></footer>
         </div>
       </section>
+
+      {settingsOpen && <div className="drawer-backdrop" onClick={() => setSettingsOpen(false)}><section className="settings-drawer" role="dialog" aria-modal="true" aria-label="Settings" onClick={(event) => event.stopPropagation()}><div className="drawer-heading"><div><h2><Settings2 size={19} /> Settings</h2><p>Manage your workspace and preferences.</p></div><button className="icon-button" aria-label="Close settings" onClick={() => setSettingsOpen(false)}><X size={19} /></button></div>
+        <div className="settings-section"><div className="settings-section-title">ACCOUNT</div><div className="settings-row"><div><strong>{user?.displayName || "Guest workspace"}</strong><span>{user?.email || "Your tasks are stored in this browser."}</span></div>{user ? <button className="button button-secondary" onClick={handleSignOut}>Sign out</button> : <button className="button button-secondary" onClick={handleGoogleSignIn} disabled={authLoading}><LogIn size={14}/> Sign in</button>}</div></div>
+        <div className="settings-section"><div className="settings-section-title">PREFERENCES</div><div className="settings-row"><div><strong>Workload and reminders</strong><span>{reminder} · {workStyle}</span></div><button className="button button-secondary" onClick={() => { setSettingsOpen(false); setSurveyOpen(true); }}>Edit</button></div><div className="settings-row"><div><strong>Browser notifications</strong><span>{notificationPermission === "granted" ? "Permission enabled" : notificationPermission === "denied" ? "Blocked by browser" : "Not enabled"}</span></div><button className="button button-secondary" onClick={enableNotifications} disabled={notificationPermission === "granted"}>{notificationPermission === "granted" ? "Enabled" : "Enable"}</button></div></div>
+        <div className="settings-section"><div className="settings-section-title">YOUR DATA</div><div className="settings-row"><div><strong>Export workspace</strong><span>Download tasks and preferences as a JSON backup.</span></div><button className="button button-secondary" onClick={exportWorkspace}>Export</button></div><div className="settings-row"><div><strong>Reset workspace</strong><span>Clear locally saved tasks and preferences.</span></div><button className="button settings-danger" onClick={resetWorkspace}>Reset</button></div></div>
+        <p className="settings-footnote">Changes are saved in this browser. Google sign-in currently handles account authentication only; it does not sync tasks to the cloud.</p>
+      </section></div>}
 
       {addTaskOpen && <div className="modal-backdrop"><section className="survey-modal task-modal" role="dialog" aria-modal="true" aria-labelledby="add-task-title">
         <div className="survey-header"><div className="brand-mark"><Plus size={20} /></div><button className="icon-button" aria-label="Close add task" onClick={() => setAddTaskOpen(false)}><X size={19} /></button></div>
