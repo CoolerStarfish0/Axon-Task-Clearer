@@ -42,6 +42,9 @@ export default function Home() {
   const [notificationPermission, setNotificationPermission] = useState("default");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantText, setAssistantText] = useState("");
+  const [assistantMessages, setAssistantMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const [assistantLoading, setAssistantLoading] = useState(false);
+  const [assistantError, setAssistantError] = useState("");
   const [toast, setToast] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [addTaskOpen, setAddTaskOpen] = useState(false);
@@ -209,12 +212,32 @@ export default function Home() {
     setToast("Task added."); window.setTimeout(() => setToast(""), 2500);
   }
 
-  function requestHelp() {
-    if (!assistantText.trim()) return;
-    setToast("AI actions will be available once the assistant is connected.");
+  async function requestHelp() {
+    const prompt = assistantText.trim();
+    if (!prompt || assistantLoading) return;
+    const nextMessages = [...assistantMessages, { role: "user" as const, content: prompt }];
+    setAssistantMessages(nextMessages);
     setAssistantText("");
-    setAssistantOpen(false);
-    window.setTimeout(() => setToast(""), 3500);
+    setAssistantError("");
+    setAssistantLoading(true);
+    try {
+      const response = await fetch("/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: nextMessages.slice(-12),
+          tasks: tasks.slice(0, 30).map(({ title, subject, due, priority, done }) => ({ title, subject, due, priority, done }))
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "The assistant couldn't respond. Please try again.");
+      if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("The assistant returned an empty response. Please try again.");
+      setAssistantMessages((current) => [...current, { role: "assistant", content: data.reply }]);
+    } catch (error) {
+      setAssistantError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+    } finally {
+      setAssistantLoading(false);
+    }
   }
 
   return (
@@ -348,7 +371,7 @@ export default function Home() {
 
       {notificationsOpen && <div className="drawer-backdrop" onClick={() => setNotificationsOpen(false)}><section className="notification-drawer" role="dialog" aria-modal="true" aria-label="Notifications" onClick={(event) => event.stopPropagation()}><div className="drawer-heading"><div><h2>Notifications</h2><p>You&apos;re all caught up.</p></div><button className="icon-button" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X size={19} /></button></div><div className="empty-notifications"><div><Bell size={23} /></div><strong>No new notifications</strong><span>When something important changes, you&apos;ll see it here.</span></div></section></div>}
 
-      {assistantOpen && <div className="drawer-backdrop" onClick={() => setAssistantOpen(false)}><section className="assistant-drawer" role="dialog" aria-modal="true" aria-label="AI assistant" onClick={(event) => event.stopPropagation()}><div className="drawer-heading"><div><h2><Sparkles size={19} /> AI assistant</h2><p>What would you like a hand with?</p></div><button className="icon-button" aria-label="Close assistant" onClick={() => setAssistantOpen(false)}><X size={19} /></button></div><div className="assistant-welcome"><div className="assistant-icon"><Sparkles size={22} /></div><strong>Let&apos;s tackle it together.</strong><p>I can help break down an assignment, explain a topic, plan your week, or prepare a draft for you to review.</p></div><label className="assistant-label" htmlFor="assistant-request">Your request</label><textarea id="assistant-request" value={assistantText} onChange={(event) => setAssistantText(event.target.value)} placeholder="e.g. Help me plan my history project..." rows={4} /><button className="button button-primary assistant-submit" onClick={requestHelp}>Ask for help <ArrowRight size={16} /></button><p className="assistant-note">The AI connection is not set up yet. Your request won&apos;t be sent anywhere.</p></section></div>}
+      {assistantOpen && <div className="drawer-backdrop" onClick={() => setAssistantOpen(false)}><section className="assistant-drawer" role="dialog" aria-modal="true" aria-label="AI assistant" onClick={(event) => event.stopPropagation()}><div className="drawer-heading"><div><h2><Sparkles size={19} /> AI assistant</h2><p>Ask questions, understand topics, and plan your work.</p></div><button className="icon-button" aria-label="Close assistant" onClick={() => setAssistantOpen(false)}><X size={19} /></button></div><div className="assistant-welcome"><div className="assistant-icon"><Sparkles size={22} /></div><strong>Let&apos;s tackle it together.</strong><p>I can explain concepts, guide you through assignments, make study plans, and help break big tasks into smaller steps.</p></div><div className="assistant-chat" aria-live="polite">{assistantMessages.length === 0 && <div className="assistant-empty">Try asking: “Explain photosynthesis in simple terms” or “Help me plan my week.”</div>}{assistantMessages.map((message, index) => <div className={`assistant-message assistant-message-${message.role}`} key={index}><strong>{message.role === "user" ? "You" : "Assistant"}</strong><p>{message.content}</p></div>)}{assistantLoading && <div className="assistant-message assistant-message-assistant"><strong>Assistant</strong><p className="assistant-typing">Thinking…</p></div>}</div>{assistantError && <div className="assistant-error" role="alert">{assistantError}</div>}<form className="assistant-composer" onSubmit={(event) => { event.preventDefault(); void requestHelp(); }}><label className="assistant-label" htmlFor="assistant-request">Your message</label><textarea id="assistant-request" value={assistantText} onChange={(event) => setAssistantText(event.target.value)} placeholder="What would you like help with?" rows={3} disabled={assistantLoading} /><button className="button button-primary assistant-submit" type="submit" disabled={!assistantText.trim() || assistantLoading}>{assistantLoading ? "Thinking…" : "Send message"} <ArrowRight size={16} /></button></form><p className="assistant-note">AI responses can make mistakes. Check important facts and use explanations to build your own understanding.</p></section></div>}
 
       {toast && <div className="toast-message"><Check size={16} />{toast}</div>}
     </main>
